@@ -174,9 +174,8 @@ The shared backend and first operator surface are in place:
 - Ahara Business exposes forwarding operations status for rules and recent
   matching inbound messages, derived from forwarding rules, accepted mail,
   outbound work, and feedback terminal states.
-- Ahara Business seeds the `chris` break-glass record in
-  `ahara-business-app-authorizations`; the Ahara account app (`ahara-auth`)
-  administers app access grants and MFA enrollment.
+- The Ahara account app (`ahara-auth`) administers app access grants in
+  `ahara-business-app-authorizations` and MFA enrollment.
 - Ahara Business stores tax/audit finance expenses with business-use
   allocation, client owed/paid receivables, database audit snapshots, tax-year
   summary APIs, and the first operator Finance view.

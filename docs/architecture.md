@@ -96,6 +96,6 @@ the session. The typed API client in `frontend/src/api.ts` sends the access
 token for all app data.
 
 Terraform remains under `infrastructure/terraform/` and owns project mail
-resources and the seeded operator authorization item while reusing shared
+resources while reusing shared
 platform modules for website hosting, ALB API, Cognito app-client creation,
 Lambda deployment, VPC discovery, and state.
