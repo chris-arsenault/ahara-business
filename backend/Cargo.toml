@@ -12,8 +12,6 @@ members = [
 [workspace.dependencies]
 async-trait = "0.1.92"
 aws-config = "1.8.18"
-aws-sdk-cognitoidentityprovider = "1"
-aws-sdk-dynamodb = "1"
 aws-sdk-s3 = "1.135.0"
 aws-sdk-sesv2 = "1"
 axum = "0.8"

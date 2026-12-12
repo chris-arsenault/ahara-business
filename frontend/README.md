@@ -3,8 +3,8 @@
 Vite React/TypeScript SPA for Ahara Mail.
 
 The app reads `window.__APP_CONFIG__` from the platform website runtime config,
-authenticates through the shared Cognito app client, and calls the project API
-with Cognito access tokens. The primary workspace includes mailbox reads,
+signs in through the shared Cognito pool's managed login with `oidc-client-ts`,
+and calls the project API with Cognito access tokens. The primary workspace includes mailbox reads,
 thread detail, read/unread state, search, contact linking, text-only
 compose/reply with attachments, sent mail, routing admin, raw-retention
 controls, and conditional forwarding rules.

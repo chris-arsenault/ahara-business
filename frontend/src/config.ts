@@ -6,7 +6,8 @@ type RuntimeConfig = Partial<{
   opsApiBaseUrl: string;
   appBaseUrl: string;
   productName: string;
-  cognitoUserPoolId: string;
+  authIssuer: string;
+  authDomain: string;
   cognitoClientId: string;
 }>;
 
@@ -43,9 +44,13 @@ export const config = {
     readRuntime(runtimeConfig?.productName) ??
     import.meta.env.VITE_PRODUCT_NAME ??
     "Ahara Mail",
-  cognitoUserPoolId:
-    readRuntime(runtimeConfig?.cognitoUserPoolId) ??
-    import.meta.env.VITE_COGNITO_USER_POOL_ID ??
+  authIssuer:
+    readRuntime(runtimeConfig?.authIssuer) ??
+    import.meta.env.VITE_AUTH_ISSUER ??
+    "",
+  authDomain:
+    readRuntime(runtimeConfig?.authDomain) ??
+    import.meta.env.VITE_AUTH_DOMAIN ??
     "",
   cognitoClientId:
     readRuntime(runtimeConfig?.cognitoClientId) ??

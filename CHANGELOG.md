@@ -4,6 +4,11 @@ All notable user-visible changes are recorded here.
 
 ## Unreleased
 
+- Sign in through the shared Ahara pool's managed login, so one Ahara sign-in
+  and its MFA cover every app. The password, MFA code and MFA setup screens are
+  gone; MFA enrollment happens on the managed login pages.
+- Remove the Authorizations view and the `/app-authorizations` API. App access
+  grants are administered in the Ahara account app at `account.ahara.io`.
 - Fix direct attachment uploads rejected by S3 CORS when Lambda's SDK includes
   `x-amzn-trace-id` in the upload headers.
 - Overhaul mailbox navigation, conversation lists, the reading pane, compose and

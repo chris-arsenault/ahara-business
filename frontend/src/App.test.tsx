@@ -13,9 +13,7 @@ import type { DomainConfig, MailboxMessageSummary } from "./types";
 
 class FakeAuthClient implements AuthClient {
   private listeners = new Set<(state: AuthState) => void>();
-  signInUsername?: string;
-  signInPassword?: string;
-  signInError?: Error;
+  signInCount = 0;
 
   constructor(
     private state: AuthState,
@@ -44,30 +42,8 @@ class FakeAuthClient implements AuthClient {
     return this.state;
   }
 
-  async signIn(username: string, password: string) {
-    this.signInUsername = username;
-    this.signInPassword = password;
-    if (this.signInError) {
-      throw this.signInError;
-    }
-    this.setState({
-      status: "signed-in",
-      user: { subject: null, email: null, username },
-    });
-  }
-
-  async confirmMfa(code: string) {
-    this.setState({
-      status: "signed-in",
-      user: { subject: null, email: null, username: `mfa-${code}` },
-    });
-  }
-
-  async verifyMfaSetup(code: string) {
-    this.setState({
-      status: "signed-in",
-      user: { subject: null, email: null, username: `setup-${code}` },
-    });
+  async signIn() {
+    this.signInCount += 1;
   }
 
   async logout() {
@@ -124,62 +100,24 @@ describe("App", () => {
     expect(screen.queryByText("Invoice")).not.toBeInTheDocument();
   });
 
-  it("renders signed-out sign-in form", async () => {
-    renderApp(new FakeAuthClient({ status: "signed-out" }));
-
-    expect(
-      await screen.findByRole("button", { name: "Sign in" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Username")).toBeInTheDocument();
-    expect(screen.getByLabelText("Password")).toBeInTheDocument();
-  });
-
-  it("submits non-email username and password from the sign-in form", async () => {
+  it("sends signed-out visitors to managed login from one button", async () => {
     const user = userEvent.setup();
     const authClient = new FakeAuthClient({ status: "signed-out" });
     renderApp(authClient);
 
-    await user.type(screen.getByLabelText("Username"), "chris");
-    await user.type(screen.getByLabelText("Password"), "correct-password");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in" }));
 
-    expect(authClient.signInUsername).toBe("chris");
-    expect(authClient.signInPassword).toBe("correct-password");
+    expect(authClient.signInCount).toBe(1);
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
-  it("renders and submits an MFA verification code", async () => {
-    const user = userEvent.setup();
+  it("shows a failed sign-in with the button to try again", async () => {
     renderApp(
-      new FakeAuthClient({
-        status: "mfa-required",
-        challenge: "totp",
-      }),
+      new FakeAuthClient({ status: "error", message: "access denied" }),
     );
 
-    await user.type(screen.getByLabelText("Authenticator code"), "123456");
-    await user.click(screen.getByRole("button", { name: "Verify" }));
-
-    expect(await screen.findByText("mfa-123456")).toBeInTheDocument();
-  });
-
-  it("renders and submits an MFA setup code", async () => {
-    const user = userEvent.setup();
-    renderApp(
-      new FakeAuthClient({
-        status: "mfa-setup",
-        secretCode: "setup-secret",
-        username: "chris",
-      }),
-    );
-
-    expect(screen.getByText("setup-secret")).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: "Authenticator setup QR code" }),
-    ).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Authenticator code"), "654321");
-    await user.click(screen.getByRole("button", { name: "Verify" }));
-
-    expect(await screen.findByText("setup-654321")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("access denied");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
   it("renders signed-in mailbox list as the first screen", async () => {

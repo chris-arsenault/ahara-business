@@ -32,21 +32,6 @@ export type UpdateContactRequest = Partial<{
   notes: string;
 }>;
 
-export type AppAuthorizationUser = {
-  username: string;
-  email: string | null;
-  display_name: string | null;
-  apps: Record<string, string>;
-};
-
-export type UpsertAppAuthorizationUserRequest = {
-  apps: Record<string, string>;
-} & Partial<{
-  password: string | null;
-  email: string | null;
-  display_name: string | null;
-}>;
-
 export type RoutingPolicy = "allowlist" | "catchall";
 export type DomainConfig = {
   domain_name: string;

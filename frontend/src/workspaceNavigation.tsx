@@ -9,7 +9,6 @@ import {
   Menu,
   ReceiptText,
   Route,
-  ShieldCheck,
   Users,
   X,
   type LucideIcon,
@@ -29,7 +28,6 @@ const work: NavItem[] = [
 const manage: NavItem[] = [
   { icon: Route, label: "Routing", view: "routing" },
   { icon: Forward, label: "Forwarding", view: "forwarding" },
-  { icon: ShieldCheck, label: "Authorizations", view: "authorizations" },
   { icon: Activity, label: "Operations", view: "operations" },
 ];
 

@@ -11,9 +11,9 @@ Current modules:
 
 | File | Purpose |
 | ---- | ---- |
-| `cognito.tf` | Shared Cognito app client |
+| `cognito.tf` | Shared Cognito public PKCE app client for managed login, with the site root as callback and logout URL |
 | `frontend.tf` | Website module for the SPA bundle and runtime config |
-| `app_authorizations.tf` | Seeded platform app-authorization item for the operator account |
+| `app_authorizations.tf` | Seeded break-glass app-access item for the operator account |
 | `lambdas.tf` | Platform context, ALB API Lambda, and standalone worker Lambdas |
 | `mail_alarms.tf` | SES reputation, Lambda volume, and raw-mail bucket alarms |
 | `mail_data.tf` | Account context for globally unique mail resource names |

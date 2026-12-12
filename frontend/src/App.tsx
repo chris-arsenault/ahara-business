@@ -1,15 +1,12 @@
-/* eslint-disable max-lines-per-function, sonarjs/void-use */
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { LogIn } from "lucide-react";
+/* eslint-disable sonarjs/void-use */
+import { useEffect, useMemo, useState } from "react";
 import { WorkspaceNavigation } from "./workspaceNavigation";
-import { QRCodeSVG } from "qrcode.react";
 import { AppMark } from "./appMark";
 import { WorkspaceView, type ActiveView, type AppApi } from "./appWorkspace";
 import { createApiClient } from "./api";
 import { createAuthClient, type AuthClient, type AuthState } from "./auth";
 import { config } from "./config";
 import { SignInScreen } from "./signInScreen";
-import { buildTotpSetupUri } from "./totp";
 
 type AppProps = Partial<{
   authClient: AuthClient;
@@ -27,7 +24,7 @@ export function App({ authClient: injectedAuth, apiClient }: AppProps) {
     () =>
       apiClient ??
       createApiClient({
-        getAccessToken: () => authClient.getAccessToken(),
+        getAccessToken: (request) => authClient.getAccessToken(request),
       }),
     [apiClient, authClient],
   );
@@ -48,42 +45,14 @@ export function App({ authClient: injectedAuth, apiClient }: AppProps) {
     );
   }
 
-  if (authState.status === "signed-out") {
+  if (authState.status === "signed-out" || authState.status === "error") {
     return (
       <SignInScreen
+        key={authState.status}
         authClient={authClient}
-        initialErrorMessage={null}
-        productName={config.productName}
-      />
-    );
-  }
-
-  if (authState.status === "mfa-required") {
-    return (
-      <MfaCodeScreen
-        authClient={authClient}
-        challenge={authState.challenge}
-        productName={config.productName}
-      />
-    );
-  }
-
-  if (authState.status === "mfa-setup") {
-    return (
-      <MfaSetupScreen
-        authClient={authClient}
-        productName={config.productName}
-        secretCode={authState.secretCode}
-        username={authState.username}
-      />
-    );
-  }
-
-  if (authState.status === "error") {
-    return (
-      <SignInScreen
-        authClient={authClient}
-        initialErrorMessage={authState.message}
+        initialErrorMessage={
+          authState.status === "error" ? authState.message : null
+        }
         productName={config.productName}
       />
     );
@@ -97,158 +66,12 @@ export function App({ authClient: injectedAuth, apiClient }: AppProps) {
         productName={config.productName}
         account={authState.user.email ?? authState.user.username ?? "Signed in"}
         onLogout={() => {
-          authClient.logout();
+          authClient.logout().catch((error: unknown) => console.error(error));
         }}
       />
       <section className="workspace">
         <WorkspaceView activeView={activeView} apiClient={appApiClient} />
       </section>
-    </main>
-  );
-}
-
-function MfaCodeScreen({
-  authClient,
-  challenge,
-  productName,
-}: {
-  authClient: AuthClient;
-  challenge: "sms" | "totp";
-  productName: string;
-}) {
-  const [code, setCode] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setSubmitting(true);
-    try {
-      await authClient.confirmMfa(code.trim());
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to verify code",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <main className="auth-screen">
-      <AppMark className="auth-mark" size={50} />
-      <p>{productName}</p>
-      <h1>Verify sign in</h1>
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <label>
-          <span>
-            {challenge === "sms"
-              ? "SMS verification code"
-              : "Authenticator code"}
-          </span>
-          <input
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            name="mfa-code"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </label>
-        {errorMessage ? <p className="auth-error">{errorMessage}</p> : null}
-        <button
-          className="primary-button"
-          disabled={submitting || !code.trim()}
-          type="submit"
-        >
-          <LogIn aria-hidden="true" size={18} />
-          Verify
-        </button>
-      </form>
-    </main>
-  );
-}
-
-function MfaSetupScreen({
-  authClient,
-  productName,
-  secretCode,
-  username,
-}: {
-  authClient: AuthClient;
-  productName: string;
-  secretCode: string;
-  username: string | null;
-}) {
-  const [code, setCode] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const totpUri = useMemo(
-    () =>
-      buildTotpSetupUri({
-        issuer: productName,
-        accountName: username ?? productName,
-        secretCode,
-      }),
-    [productName, secretCode, username],
-  );
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-    setSubmitting(true);
-    try {
-      await authClient.verifyMfaSetup(code.trim());
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to verify code",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <main className="auth-screen">
-      <AppMark className="auth-mark" size={50} />
-      <p>{productName}</p>
-      <h1>Set up MFA</h1>
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <div className="mfa-qr">
-          <QRCodeSVG
-            aria-label="Authenticator setup QR code"
-            className="mfa-qr-code"
-            level="M"
-            marginSize={4}
-            role="img"
-            size={180}
-            value={totpUri}
-          />
-        </div>
-        <div className="mfa-secret">
-          <span>Authenticator setup key</span>
-          <code>{secretCode}</code>
-        </div>
-        <label>
-          <span>Authenticator code</span>
-          <input
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            name="mfa-setup-code"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </label>
-        {errorMessage ? <p className="auth-error">{errorMessage}</p> : null}
-        <button
-          className="primary-button"
-          disabled={submitting || !code.trim()}
-          type="submit"
-        >
-          <LogIn aria-hidden="true" size={18} />
-          Verify
-        </button>
-      </form>
     </main>
   );
 }

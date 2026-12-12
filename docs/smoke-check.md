@@ -20,7 +20,7 @@ terraform -chdir=infrastructure/terraform output alarm_topic_arn
 Confirm these before sending mail:
 
 - Database migrations are current.
-- Cognito login works for the operator account.
+- Managed login at `mail.ahara.io` works for the operator account.
 - The alarm SNS topic has the intended operator subscription outside
   Terraform.
 - SES identity verification and DKIM verification are successful for

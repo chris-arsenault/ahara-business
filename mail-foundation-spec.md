@@ -22,7 +22,8 @@ The post-MVP Business Hub direction is described in
   records.
 - Manage domains, accepted addresses, contacts, read state, search, and
   address-scoped forwarding rules from the web UI.
-- Use shared Cognito with TOTP setup and Cognito access-token validation.
+- Sign in through the shared Cognito pool's managed login, which enforces and
+  enrolls TOTP MFA, and validate Cognito access tokens.
 - Keep a thin contact model as the CRM boundary for later business workflows.
 
 ## Post-MVP Expansion Boundary
@@ -122,7 +123,7 @@ parameterized SQL through `sqlx`.
 ## Web UI
 
 - The web UI is the primary read and compose surface.
-- Auth states cover loading, sign-in, TOTP challenge, TOTP setup QR code, error,
+- Auth states cover loading, a sign-in button that opens managed login, error,
   and signed-in app navigation.
 - The signed-in workspace includes mailbox, sent mail, contacts, routing, and
   forwarding controls.

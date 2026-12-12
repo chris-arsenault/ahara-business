@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-mod app_authorization_routes;
 mod attachment_routes;
 mod calendar_routes;
 mod cors;
@@ -16,7 +15,6 @@ use axum::routing::get;
 use axum::{Json, Router};
 use cors::cors_layer;
 use serde_json::{Value, json};
-use shared::app_authorizations::{AppAuthorizationService, AwsAppAuthorizationService};
 use shared::attachment_storage::{AttachmentStorage, S3AttachmentStorage};
 use shared::attachment_uploads::{AttachmentUploadService, PgAttachmentUploadService};
 use shared::attachments::{AttachmentService, PgAttachmentService};
@@ -61,7 +59,6 @@ pub struct ApiState {
     pub raw_mail_store: Arc<dyn RawMailStore>,
     pub outbound: Arc<dyn OutboundService>,
     pub forwarding: Arc<dyn ForwardingRuleService>,
-    pub app_authorizations: Arc<dyn AppAuthorizationService>,
     pub finance: Arc<dyn FinanceService>,
 }
 
@@ -90,10 +87,6 @@ impl ApiState {
         );
         let forwarding = Arc::new(PgForwardingRuleService::new(db.clone()));
         let finance = Arc::new(PgFinanceService::new(db.clone()));
-        let app_authorizations = Arc::new(
-            AwsAppAuthorizationService::from_config(&config.app_authorizations, &config.cognito)
-                .await,
-        );
         Ok(Self {
             auth: Arc::new(CognitoJwtVerifier::from_config(&config.cognito)),
             config,
@@ -107,7 +100,6 @@ impl ApiState {
             raw_mail_store,
             outbound,
             forwarding,
-            app_authorizations,
             finance,
         })
     }
@@ -157,7 +149,6 @@ pub fn router(state: ApiState) -> Router {
             "/domains/{domain_name}/addresses/{local_part}",
             axum::routing::patch(update_address).delete(deactivate_address),
         )
-        .merge(app_authorization_routes::router())
         .merge(attachment_routes::router())
         .merge(calendar_routes::router())
         .merge(finance_routes::router())
@@ -1183,53 +1174,6 @@ mod tests {
         .await;
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn app_authorization_routes_manage_seeded_users() {
-        let listed = authenticated_request("GET", "/app-authorizations/users", None).await;
-        assert_eq!(listed.status(), StatusCode::OK);
-        assert_eq!(response_json(listed).await[0]["username"], "chris");
-
-        let upserted = authenticated_request(
-            "PUT",
-            "/app-authorizations/users/operator",
-            Some(json!({
-                "password": "TemporaryPass123",
-                "display_name": "Operator",
-                "apps": { "ahara-business-app": "admin" }
-            })),
-        )
-        .await;
-        assert_eq!(upserted.status(), StatusCode::OK);
-        let payload = response_json(upserted).await;
-        assert_eq!(payload["username"], "operator");
-        assert_eq!(payload["apps"]["ahara-business-app"], "admin");
-
-        let deleted =
-            authenticated_request("DELETE", "/app-authorizations/users/operator", None).await;
-        assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
-    }
-
-    #[tokio::test]
-    async fn app_authorization_routes_require_operator() {
-        let auth = bearer_token(json!({
-            "sub": "user-sub",
-            "email": "user@example.test",
-            "cognito:username": "user"
-        }));
-        let response = router(ApiState::for_tests())
-            .oneshot(
-                Request::builder()
-                    .uri("/app-authorizations/users")
-                    .header("authorization", auth)
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

@@ -1,19 +1,14 @@
-import {
-  AuthenticationDetails,
-  CognitoUser,
-  CognitoUserPool,
-  type CognitoUserSession,
-} from "amazon-cognito-identity-js";
+import { UserManager, WebStorageStateStore, type User } from "oidc-client-ts";
 import { config as runtimeConfig } from "./config";
+
+// Sign-in runs on the shared Ahara pool's managed login pages, so one sign-in
+// (and its MFA) covers every Ahara app. The API checks the access token.
 
 export type AuthState =
   | { status: "loading" }
   | { status: "signed-out" }
-  | { status: "mfa-required"; challenge: MfaChallenge }
-  | { status: "mfa-setup"; secretCode: string; username: string | null }
   | { status: "signed-in"; user: AuthUser }
   | { status: "error"; message: string };
-export type MfaChallenge = "sms" | "totp";
 
 export type AuthUser = {
   subject: string | null;
@@ -25,9 +20,7 @@ export type AuthClient = {
   getState: () => AuthState;
   subscribe: (listener: (state: AuthState) => void) => () => void;
   init: () => Promise<AuthState>;
-  signIn: (username: string, password: string) => Promise<void>;
-  confirmMfa: (code: string) => Promise<void>;
-  verifyMfaSetup: (code: string) => Promise<void>;
+  signIn: () => Promise<void>;
   logout: () => Promise<void>;
   getAccessToken: (request?: AccessTokenRequest) => Promise<string | undefined>;
 };
@@ -36,37 +29,39 @@ export type AccessTokenRequest = Partial<{
   forceRefresh: boolean;
 }>;
 
-type SessionLike = {
-  getAccessToken: () => { getJwtToken: () => string };
-  getIdToken: () => { decodePayload: () => Record<string, unknown> };
-  isValid: () => boolean;
+export type AuthSession = {
+  accessToken: string;
+  expired: boolean;
+  claims: Record<string, unknown>;
 };
 
-type CognitoAdapter = {
-  getSession: () => Promise<SessionLike | null>;
-  refreshSession: () => Promise<SessionLike | null>;
-  signIn: (username: string, password: string) => Promise<SignInResult>;
-  confirmMfa: (code: string) => Promise<SessionLike>;
-  verifyMfaSetup: (code: string) => Promise<SessionLike>;
-  signOut: () => void;
+export type AuthAdapter = {
+  getSession: () => Promise<AuthSession | null>;
+  refreshSession: () => Promise<AuthSession | null>;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
-type SignInResult =
-  | { status: "signed-in"; session: SessionLike }
-  | { status: "mfa-required"; challenge: MfaChallenge }
-  | { status: "mfa-setup"; secretCode: string; username: string | null };
+export type UserManagerLike = Pick<
+  UserManager,
+  | "getUser"
+  | "removeUser"
+  | "signinRedirect"
+  | "signinRedirectCallback"
+  | "signinSilent"
+>;
 
 export type CreateAuthClientOptions = Partial<{
-  adapter: CognitoAdapter;
+  adapter: AuthAdapter;
   config: typeof runtimeConfig;
 }>;
 
 class BrowserAuthClient implements AuthClient {
   private state: AuthState = { status: "loading" };
   private readonly listeners = new Set<(state: AuthState) => void>();
-  private readonly adapter: CognitoAdapter;
+  private readonly adapter: AuthAdapter;
 
-  constructor(adapter: CognitoAdapter) {
+  constructor(adapter: AuthAdapter) {
     this.adapter = adapter;
   }
 
@@ -93,29 +88,13 @@ class BrowserAuthClient implements AuthClient {
     return this.state;
   }
 
-  async signIn(username: string, password: string) {
-    try {
-      const result = await this.adapter.signIn(username, password);
-      this.applySignInResult(result);
-    } catch (error) {
-      this.setState({ status: "signed-out" });
-      throw error;
-    }
-  }
-
-  async confirmMfa(code: string) {
-    const session = await this.adapter.confirmMfa(code);
-    this.setState(stateFromSession(session));
-  }
-
-  async verifyMfaSetup(code: string) {
-    const session = await this.adapter.verifyMfaSetup(code);
-    this.setState(stateFromSession(session));
+  signIn() {
+    return this.adapter.signIn();
   }
 
   async logout() {
-    this.adapter.signOut();
     this.setState({ status: "signed-out" });
+    await this.adapter.signOut();
   }
 
   async getAccessToken(request: AccessTokenRequest = {}) {
@@ -129,9 +108,7 @@ class BrowserAuthClient implements AuthClient {
         : await this.adapter.getSession();
       const state = stateFromSession(session);
       this.setState(state);
-      return state.status === "signed-in"
-        ? session?.getAccessToken().getJwtToken()
-        : undefined;
+      return state.status === "signed-in" ? session?.accessToken : undefined;
     } catch {
       this.setState({ status: "signed-out" });
       return undefined;
@@ -142,227 +119,113 @@ class BrowserAuthClient implements AuthClient {
     this.state = state;
     this.listeners.forEach((listener) => listener(state));
   }
-
-  private applySignInResult(result: SignInResult) {
-    if (result.status === "signed-in") {
-      this.setState(stateFromSession(result.session));
-      return;
-    }
-    this.setState(result);
-  }
 }
 
 export function createAuthClient(
   options?: CreateAuthClientOptions,
 ): AuthClient {
-  if (options?.adapter) {
-    return new BrowserAuthClient(options.adapter);
-  }
-  if (options?.config) {
-    return new BrowserAuthClient(createCognitoAdapter(options.config));
-  }
-  return new BrowserAuthClient(createCognitoAdapter(runtimeConfig));
+  const adapter =
+    options?.adapter ??
+    createOidcAdapter(
+      createUserManager(options?.config ?? runtimeConfig),
+      options?.config ?? runtimeConfig,
+    );
+  return new BrowserAuthClient(adapter);
 }
 
-function createCognitoAdapter(cfg: typeof runtimeConfig): CognitoAdapter {
-  const userPool = new CognitoUserPool({
-    UserPoolId: requiredConfig(cfg.cognitoUserPoolId, "cognitoUserPoolId"),
-    ClientId: requiredConfig(cfg.cognitoClientId, "cognitoClientId"),
+const siteRoot = () => `${window.location.origin}/`;
+
+function createUserManager(cfg: typeof runtimeConfig) {
+  return new UserManager({
+    authority: requiredConfig(cfg.authIssuer, "authIssuer"),
+    client_id: requiredConfig(cfg.cognitoClientId, "cognitoClientId"),
+    redirect_uri: siteRoot(),
+    response_type: "code",
+    scope: "openid email profile",
+    userStore: new WebStorageStateStore({ store: window.localStorage }),
+    automaticSilentRenew: true,
   });
-  let pendingUser: CognitoUser | null = null;
-  let pendingMfaType: "SMS_MFA" | "SOFTWARE_TOKEN_MFA" | null = null;
+}
+
+// The pool redirects back to the site root with code (or error) and state.
+// The state carries the path the person started from.
+export function createOidcAdapter(
+  users: UserManagerLike,
+  cfg: Pick<typeof runtimeConfig, "authDomain" | "cognitoClientId">,
+): AuthAdapter {
+  let callback: Promise<User> | undefined;
+
+  const completeSignIn = async () => {
+    try {
+      const user = await users.signinRedirectCallback();
+      window.history.replaceState(null, "", returnPath(user.state));
+      return user;
+    } catch (error) {
+      window.history.replaceState(null, "", "/");
+      throw error;
+    }
+  };
+
+  const storedUser = async () => {
+    const user = await users.getUser();
+    if (!user || !user.expired) return user;
+    return users.signinSilent().catch(() => null);
+  };
 
   return {
-    getSession: () => currentSession(userPool),
-    refreshSession: () => refreshCurrentSession(userPool),
-    signIn: (username: string, password: string) => {
-      pendingUser = null;
-      pendingMfaType = null;
-      return signInWithUserPool(userPool, username, password, {
-        setPendingMfaUser: (user, mfaType) => {
-          pendingUser = user;
-          pendingMfaType = mfaType;
-        },
-        setPendingSetupUser: (user) => {
-          pendingUser = user;
-          pendingMfaType = null;
-        },
-      });
+    // Concurrent loads during the redirect share one code exchange.
+    getSession: async () => {
+      if (isSignInCallback()) {
+        callback ??= completeSignIn().finally(() => {
+          callback = undefined;
+        });
+        return sessionFromUser(await callback);
+      }
+      return sessionFromUser(await storedUser());
     },
-    confirmMfa: (code: string) =>
-      confirmPendingMfa(pendingUser, pendingMfaType, code),
-    verifyMfaSetup: (code: string) => verifyPendingMfaSetup(pendingUser, code),
-    signOut: () => {
-      pendingUser?.signOut();
-      pendingUser = null;
-      pendingMfaType = null;
-      userPool.getCurrentUser()?.signOut();
+    refreshSession: async () => sessionFromUser(await users.signinSilent()),
+    signIn: () =>
+      users.signinRedirect({
+        state: `${window.location.pathname}${window.location.search}`,
+      }),
+    signOut: async () => {
+      await users.removeUser();
+      const logout = new URL(
+        `https://${requiredConfig(cfg.authDomain, "authDomain")}/logout`,
+      );
+      logout.searchParams.set("client_id", cfg.cognitoClientId);
+      logout.searchParams.set("logout_uri", siteRoot());
+      window.location.assign(logout.toString());
     },
   };
 }
 
-function currentSession(
-  userPool: CognitoUserPool,
-): Promise<CognitoUserSession | null> {
-  const user = userPool.getCurrentUser();
+function isSignInCallback() {
+  const params = new URLSearchParams(window.location.search);
+  return params.has("state") && (params.has("code") || params.has("error"));
+}
+
+function returnPath(state: unknown) {
+  return typeof state === "string" && state.startsWith("/") ? state : "/";
+}
+
+function sessionFromUser(user: User | null): AuthSession | null {
   if (!user) {
-    return Promise.resolve(null);
+    return null;
   }
-
-  return new Promise((resolve, reject) => {
-    user.getSession(
-      (error: Error | null, session: CognitoUserSession | null) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve(session);
-      },
-    );
-  });
+  return {
+    accessToken: user.access_token,
+    expired: user.expired ?? false,
+    claims: user.profile as Record<string, unknown>,
+  };
 }
 
-function refreshCurrentSession(
-  userPool: CognitoUserPool,
-): Promise<CognitoUserSession | null> {
-  const user = userPool.getCurrentUser();
-  if (!user) {
-    return Promise.resolve(null);
-  }
-
-  return new Promise((resolve, reject) => {
-    user.getSession(
-      (sessionError: Error | null, session: CognitoUserSession | null) => {
-        if (sessionError) {
-          reject(sessionError);
-          return;
-        }
-        if (!session) {
-          resolve(null);
-          return;
-        }
-        user.refreshSession(
-          session.getRefreshToken(),
-          (
-            refreshError: Error | null,
-            refreshedSession: CognitoUserSession | null,
-          ) => {
-            if (refreshError) {
-              reject(refreshError);
-              return;
-            }
-            resolve(refreshedSession);
-          },
-        );
-      },
-    );
-  });
-}
-
-function signInWithUserPool(
-  userPool: CognitoUserPool,
-  username: string,
-  password: string,
-  pending: {
-    setPendingMfaUser: (
-      user: CognitoUser,
-      mfaType: "SMS_MFA" | "SOFTWARE_TOKEN_MFA",
-    ) => void;
-    setPendingSetupUser: (user: CognitoUser) => void;
-  },
-): Promise<SignInResult> {
-  const user = new CognitoUser({ Username: username, Pool: userPool });
-  const details = new AuthenticationDetails({
-    Username: username,
-    Password: password,
-  });
-
-  return new Promise((resolve, reject) => {
-    user.authenticateUser(details, {
-      onSuccess: (session) => resolve({ status: "signed-in", session }),
-      onFailure: (error: unknown) => reject(error),
-      mfaRequired: () => {
-        pending.setPendingMfaUser(user, "SMS_MFA");
-        resolve({ status: "mfa-required", challenge: "sms" });
-      },
-      totpRequired: () => {
-        pending.setPendingMfaUser(user, "SOFTWARE_TOKEN_MFA");
-        resolve({ status: "mfa-required", challenge: "totp" });
-      },
-      mfaSetup: () => {
-        pending.setPendingSetupUser(user);
-        user.associateSoftwareToken({
-          associateSecretCode: (secretCode) => {
-            resolve({ status: "mfa-setup", secretCode, username });
-          },
-          onFailure: (error: unknown) => reject(error),
-        });
-      },
-      selectMFAType: () =>
-        reject(
-          new Error(
-            "MFA type selection is required but is not supported by Ahara Mail yet.",
-          ),
-        ),
-      newPasswordRequired: () =>
-        reject(
-          new Error(
-            "A password reset is required before signing in to Ahara Mail.",
-          ),
-        ),
-      customChallenge: () =>
-        reject(
-          new Error(
-            "A custom authentication challenge is required but is not supported by Ahara Mail yet.",
-          ),
-        ),
-    });
-  });
-}
-
-function confirmPendingMfa(
-  pendingUser: CognitoUser | null,
-  pendingMfaType: "SMS_MFA" | "SOFTWARE_TOKEN_MFA" | null,
-  code: string,
-): Promise<CognitoUserSession> {
-  if (!pendingUser || !pendingMfaType) {
-    return Promise.reject(new Error("No MFA challenge is in progress."));
-  }
-
-  return new Promise((resolve, reject) => {
-    pendingUser.sendMFACode(
-      code,
-      {
-        onSuccess: (session) => resolve(session),
-        onFailure: (error: unknown) => reject(error),
-      },
-      pendingMfaType,
-    );
-  });
-}
-
-function verifyPendingMfaSetup(
-  pendingUser: CognitoUser | null,
-  code: string,
-): Promise<CognitoUserSession> {
-  if (!pendingUser) {
-    return Promise.reject(new Error("No MFA setup is in progress."));
-  }
-
-  return new Promise((resolve, reject) => {
-    pendingUser.verifySoftwareToken(code, "Ahara Mail", {
-      onSuccess: (session) => resolve(session),
-      onFailure: (error: Error) => reject(error),
-    });
-  });
-}
-
-function stateFromSession(session: SessionLike | null): AuthState {
-  if (!session?.isValid()) {
+function stateFromSession(session: AuthSession | null): AuthState {
+  if (!session?.accessToken || session.expired) {
     return { status: "signed-out" };
   }
 
-  const claims = session.getIdToken().decodePayload();
+  const claims = session.claims;
   return {
     status: "signed-in",
     user: {

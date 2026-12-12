@@ -20,8 +20,6 @@ Initial facets:
   this repo.
 - Operator-facing views over Tsonu Music catalog, releases, source masters,
   publishing, and analytics.
-- Operator-facing access/user workflows, including platform app authorization
-  administration that moved here from Ahara Portal.
 - Shared files and grants from `ahara-access`.
 
 ## Operator Business Intent
@@ -176,9 +174,9 @@ The shared backend and first operator surface are in place:
 - Ahara Business exposes forwarding operations status for rules and recent
   matching inbound messages, derived from forwarding rules, accepted mail,
   outbound work, and feedback terminal states.
-- Ahara Business owns the operator app-authorization surface, edits
-  `ahara-business-app-authorizations`, reconciles shared Cognito users, and
-  seeds `chris` with the same app roles formerly managed by Ahara Portal.
+- Ahara Business seeds the `chris` break-glass record in
+  `ahara-business-app-authorizations`; the Ahara account app (`ahara-auth`)
+  administers app access grants and MFA enrollment.
 - Ahara Business stores tax/audit finance expenses with business-use
   allocation, client owed/paid receivables, database audit snapshots, tax-year
   summary APIs, and the first operator Finance view.
@@ -192,8 +190,6 @@ Next build slices:
 - Add finance CSV export, receipt/source shortcuts, and contact/project
   filtering.
 - Link contacts and messages to calendar, forwarding, and finance records.
-- Add authorization audit/history and app catalog metadata when the static role
-  list becomes too small.
 - Keep shared-file recipient/download work as a later access slice unless it is
   needed by one of the business workflows.
 

@@ -151,29 +151,3 @@ describe("calendar query API routes", () => {
     );
   });
 });
-
-describe("app authorization API routes", () => {
-  it("calls app authorization routes", async () => {
-    const { client, requests } = clientWithFetch();
-    const temporaryPassword = ["Temporary", "Pass", "123"].join("");
-
-    await client.listAppAuthorizationUsers();
-    await client.upsertAppAuthorizationUser("operator", {
-      display_name: "Operator",
-      password: temporaryPassword,
-      apps: { "ahara-business-app": "admin" },
-    });
-    await client.deleteAppAuthorizationUser("operator");
-
-    expect(
-      requests.map((request) => [request.init.method ?? "GET", request.url]),
-    ).toEqual([
-      ["GET", "https://api.mail.ahara.io/app-authorizations/users"],
-      ["PUT", "https://api.mail.ahara.io/app-authorizations/users/operator"],
-      ["DELETE", "https://api.mail.ahara.io/app-authorizations/users/operator"],
-    ]);
-    expect(bodyOf(requests[1])).toMatchObject({
-      apps: { "ahara-business-app": "admin" },
-    });
-  });
-});

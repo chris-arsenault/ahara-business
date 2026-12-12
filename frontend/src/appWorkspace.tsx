@@ -1,9 +1,4 @@
 import type { ReactNode } from "react";
-import { AppAuthorizationsView } from "./appAuthorizations";
-import {
-  isAppAuthorizationsApi,
-  type AppAuthorizationsApi,
-} from "./appAuthorizationsTypes";
 import {
   CalendarBookingView,
   type CalendarBookingApi,
@@ -21,7 +16,6 @@ import { isSharedFilesApi } from "./sharedFilesTypes";
 export type ActiveView =
   | "mailbox"
   | "contacts"
-  | "authorizations"
   | "calendar"
   | "finance"
   | "operations"
@@ -36,8 +30,7 @@ export type AppApi = MailboxApi &
       ContactsApi &
       FinanceApi &
       OpsDashboardApi &
-      ForwardingApi &
-      AppAuthorizationsApi
+      ForwardingApi
   >;
 
 export function WorkspaceView({
@@ -60,10 +53,6 @@ export function WorkspaceView({
 
 function viewFor(activeView: ActiveView, apiClient: AppApi): ReactNode | null {
   const views: Record<ActiveView, () => ReactNode | null> = {
-    authorizations: () =>
-      isAppAuthorizationsApi(apiClient) ? (
-        <AppAuthorizationsView apiClient={apiClient} />
-      ) : null,
     calendar: () =>
       isCalendarBookingApi(apiClient) ? (
         <CalendarBookingView apiClient={apiClient} />

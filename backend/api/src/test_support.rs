@@ -2,12 +2,10 @@ use std::sync::Arc;
 
 mod mailbox_fixtures;
 
-use shared::app_authorizations::{AppAuthorizationUser, InMemoryAppAuthorizationService};
 use shared::attachments::{InMemoryAttachmentService, MailboxAttachmentDownload};
 use shared::auth::{AuthVerifier, UserContext};
 use shared::config::{
-    ApiConfig, AppAuthorizationConfig, AppConfig, CognitoConfig, DatabaseConfig, FeedbackConfig,
-    MailConfig,
+    ApiConfig, AppConfig, CognitoConfig, DatabaseConfig, FeedbackConfig, MailConfig,
 };
 use shared::contacts::{Contact, InMemoryContactsService};
 use shared::db::database_url;
@@ -246,9 +244,6 @@ impl ApiState {
                 domain: "auth.example.test".to_string(),
                 issuer: "https://issuer.example.test".to_string(),
             },
-            app_authorizations: AppAuthorizationConfig {
-                table_name: "ahara-business-app-authorizations".to_string(),
-            },
         };
         let db = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy(&database_url(&config.database))
@@ -281,16 +276,6 @@ impl ApiState {
         let forwarding = Arc::new(InMemoryForwardingRuleService::with_addresses([
             ("ahara.io".to_string(), "chris".to_string()),
             ("ahara.io".to_string(), "contact".to_string()),
-        ]));
-        let app_authorizations = Arc::new(InMemoryAppAuthorizationService::with_users([
-            AppAuthorizationUser {
-                username: "chris".to_string(),
-                email: Some("chris@example.test".to_string()),
-                display_name: Some("Chris".to_string()),
-                apps: [("ahara-business-app".to_string(), "admin".to_string())]
-                    .into_iter()
-                    .collect(),
-            },
         ]));
         let accepted_message = mailbox_fixtures::accepted_message();
         let quarantined_message = MailboxMessageDetail {
@@ -383,7 +368,6 @@ impl ApiState {
             raw_mail_store: Arc::new(TestRawMailStore),
             outbound,
             forwarding,
-            app_authorizations,
             finance: Arc::new(TestFinanceService),
         }
     }

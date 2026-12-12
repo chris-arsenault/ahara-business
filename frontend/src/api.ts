@@ -10,7 +10,6 @@ import {
 } from "./apiCore";
 import type {
   AcceptedAddress,
-  AppAuthorizationUser,
   Booking,
   ComposeMessageRequest,
   Contact,
@@ -38,7 +37,6 @@ import type {
   UpdateCalendarEventRequest,
   UpdateContactRequest,
   UpdateAddressRequest,
-  UpsertAppAuthorizationUserRequest,
   UpdateDomainRequest,
   UpsertForwardingRuleRequest,
 } from "./types";
@@ -158,30 +156,6 @@ export class ApiClient {
       method: "PATCH",
       body: request,
     });
-  }
-
-  listAppAuthorizationUsers() {
-    return this.request<AppAuthorizationUser[]>("/app-authorizations/users");
-  }
-
-  upsertAppAuthorizationUser(
-    username: string,
-    request: UpsertAppAuthorizationUserRequest,
-  ) {
-    return this.request<AppAuthorizationUser>(
-      `/app-authorizations/users/${encodeURIComponent(username)}`,
-      {
-        method: "PUT",
-        body: request,
-      },
-    );
-  }
-
-  deleteAppAuthorizationUser(username: string) {
-    return this.request<void>(
-      `/app-authorizations/users/${encodeURIComponent(username)}`,
-      { method: "DELETE" },
-    );
   }
 
   listDomains() {

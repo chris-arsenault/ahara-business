@@ -55,5 +55,3 @@ Planned-but-not-built work. Each item is a positive assertion of future-state be
   `ahara-access`, starting with Tsonu Music pre-release sharing.
 - Add access-event views in this repo so the operator can review allowed and
   denied asset download attempts.
-- Add app-authorization audit/history and app catalog metadata beyond the
-  current static operator role list.

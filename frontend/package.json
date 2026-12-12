@@ -15,9 +15,8 @@
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "amazon-cognito-identity-js": "^6.3.22",
     "lucide-react": "^1.90.0",
-    "qrcode.react": "^4.2.0",
+    "oidc-client-ts": "3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

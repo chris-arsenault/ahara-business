@@ -22,11 +22,30 @@ describe("SignInScreen", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Refresh Token has expired",
     );
-    await user.type(screen.getByLabelText("Username"), "chris");
-    await user.type(screen.getByLabelText("Password"), "new-session");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(signIn).toHaveBeenCalledWith("chris", "new-session");
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an error when the redirect cannot start", async () => {
+    const user = userEvent.setup();
+    const signIn = vi.fn(async () => {
+      throw new Error("authIssuer is required");
+    });
+    render(
+      <SignInScreen
+        authClient={fakeAuthClient(signIn)}
+        initialErrorMessage={null}
+        productName="Ahara Mail"
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "authIssuer is required",
+    );
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 });
 
@@ -36,8 +55,6 @@ function fakeAuthClient(signIn: AuthClient["signIn"]): AuthClient {
     subscribe: () => () => undefined,
     init: async () => ({ status: "signed-out" }),
     signIn,
-    confirmMfa: async () => undefined,
-    verifyMfaSetup: async () => undefined,
     logout: async () => undefined,
     getAccessToken: async () => undefined,
   };
