@@ -75,14 +75,12 @@ export function useComposerAttachments(api: AttachmentUploadApi) {
       setError(validation);
       return;
     }
-    const additions = incoming.map(
-      (file): PendingFile => ({
-        id: sequence.current++,
-        file,
-        controller: new AbortController(),
-        status: "uploading",
-      }),
-    );
+    const additions = incoming.map((file): PendingFile => ({
+      id: sequence.current++,
+      file,
+      controller: new AbortController(),
+      status: "uploading",
+    }));
     setFiles((current) => [...current, ...additions]);
     additions.forEach((entry) => {
       start(entry);

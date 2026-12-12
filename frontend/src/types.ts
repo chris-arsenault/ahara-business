@@ -196,17 +196,9 @@ export type UpsertForwardingRuleRequest = {
 }>;
 
 export type CalendarEventStatus =
-  | "tentative"
-  | "confirmed"
-  | "canceled"
-  | "completed"
-  | "missed";
+  "tentative" | "confirmed" | "canceled" | "completed" | "missed";
 export type BookingStatus =
-  | "requested"
-  | "confirmed"
-  | "canceled"
-  | "completed"
-  | "missed";
+  "requested" | "confirmed" | "canceled" | "completed" | "missed";
 
 export type CalendarEvent = {
   id: string;

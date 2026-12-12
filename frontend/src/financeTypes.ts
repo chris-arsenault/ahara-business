@@ -1,17 +1,9 @@
 export type ExpenseKind = "one_time" | "recurring";
 export type RecurrenceInterval = "none" | "weekly" | "monthly" | "annual";
 export type ExpenseStatus =
-  | "planned"
-  | "active"
-  | "paid"
-  | "ended"
-  | "archived";
+  "planned" | "active" | "paid" | "ended" | "archived";
 export type ReceivableStatus =
-  | "owed"
-  | "partially_paid"
-  | "paid"
-  | "void"
-  | "written_off";
+  "owed" | "partially_paid" | "paid" | "void" | "written_off";
 
 export type FinanceExpense = {
   id: string;

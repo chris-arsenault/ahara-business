@@ -2,11 +2,7 @@ import { config } from "./config";
 import { authenticatedRequest, type ApiClientOptions } from "./apiCore";
 
 export type OperationType =
-  | "user_interaction"
-  | "polling"
-  | "health"
-  | "background"
-  | "system";
+  "user_interaction" | "polling" | "health" | "background" | "system";
 
 export type OpsQuery = Partial<{
   minutes: number;

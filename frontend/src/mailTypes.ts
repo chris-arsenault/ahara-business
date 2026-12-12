@@ -1,11 +1,5 @@
 export type AuthResult =
-  | "pass"
-  | "fail"
-  | "neutral"
-  | "softfail"
-  | "temperror"
-  | "permerror"
-  | "none";
+  "pass" | "fail" | "neutral" | "softfail" | "temperror" | "permerror" | "none";
 
 export type ScanResult = "pass" | "fail" | "gray" | "processing_failed";
 
@@ -86,9 +80,4 @@ export type MailboxAttachment = {
 };
 
 export type OutboundMessageStatus =
-  | "queued"
-  | "sending"
-  | "sent"
-  | "failed"
-  | "bounced"
-  | "complained";
+  "queued" | "sending" | "sent" | "failed" | "bounced" | "complained";
