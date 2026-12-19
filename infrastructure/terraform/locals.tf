@@ -82,9 +82,11 @@ locals {
     DB_PASSWORD = nonsensitive(data.aws_ssm_parameter.db_password.value)
   }
 
+  web_client_id = nonsensitive(data.aws_ssm_parameter.web_client_id.value)
+
   common_env = merge(local.db_env, {
     COGNITO_USER_POOL_ID    = module.ctx.cognito_user_pool_id
-    COGNITO_CLIENT_ID       = module.cognito_app.client_id
+    COGNITO_CLIENT_ID       = local.web_client_id
     COGNITO_DOMAIN          = module.ctx.cognito_domain
     COGNITO_ISSUER          = module.ctx.cognito_issuer
     API_BASE_URL            = "https://${local.api_hostname}"

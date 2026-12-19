@@ -20,7 +20,16 @@ module "api" {
       reserved_concurrent_executions = local.lambda_reserved_concurrency.api
       routes = [
         { priority = 320, paths = ["/health"], methods = ["GET"], authenticated = false },
-        { priority = 321, paths = ["/*"], authenticated = true },
+        {
+          priority      = 321
+          paths         = ["/*"]
+          authenticated = true
+          jwt_claims = [
+            { name = "client_id", values = [local.web_client_id] },
+            { name = "ahara_apps", format = "string-array", values = ["ahara-business-app"] },
+            { name = "token_use", values = ["access"] },
+          ]
+        },
       ]
     }
   }
